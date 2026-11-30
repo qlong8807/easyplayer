@@ -65,7 +65,19 @@ fun NavGraphBuilder.mediaNavGraph(
 
         historyScreen(
             onNavigateUp = navController::navigateUp,
-            onPlayVideos = playVideos,
+            onPlayVideos = { uris, startUri, positionMs ->
+                val intent = Intent(context, PlayerActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    // Start from the clicked video; the playlist keeps the original order
+                    // so "next" continues with the following video in that list.
+                    data = startUri
+                    putParcelableArrayListExtra(PlayerApi.API_PLAYLIST, ArrayList(uris))
+                    if (positionMs != null && positionMs > 0L) {
+                        putExtra(PlayerApi.API_POSITION, positionMs.toInt())
+                    }
+                }
+                context.startActivity(intent)
+            },
         )
     }
 }

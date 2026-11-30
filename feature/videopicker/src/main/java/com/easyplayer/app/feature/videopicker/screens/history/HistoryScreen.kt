@@ -48,7 +48,7 @@ import java.util.Locale
 @Composable
 fun HistoryRoute(
     viewModel: HistoryViewModel = hiltViewModel(),
-    onPlayVideos: (uris: List<Uri>) -> Unit,
+    onPlayVideos: (uris: List<Uri>, startUri: Uri, positionMs: Long?) -> Unit,
     onNavigateUp: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
@@ -56,7 +56,7 @@ fun HistoryRoute(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is HistoryEvent.PlayVideos -> onPlayVideos(event.uris)
+                is HistoryEvent.PlayVideos -> onPlayVideos(event.uris, event.startUri, event.positionMs)
             }
         }
     }

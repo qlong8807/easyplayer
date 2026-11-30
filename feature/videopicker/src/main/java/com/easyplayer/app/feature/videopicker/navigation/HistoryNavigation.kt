@@ -17,7 +17,7 @@ fun NavController.navigateToHistory(navOptions: NavOptions? = null) {
 
 fun NavGraphBuilder.historyScreen(
     onNavigateUp: () -> Unit,
-    onPlayVideos: (uris: List<Uri>) -> Unit,
+    onPlayVideos: (uris: List<Uri>, startUri: Uri, positionMs: Long?) -> Unit,
 ) {
     composable<HistoryRoute> {
         HistoryRoute(

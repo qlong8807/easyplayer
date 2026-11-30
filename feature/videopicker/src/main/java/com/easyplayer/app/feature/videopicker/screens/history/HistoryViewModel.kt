@@ -60,7 +60,13 @@ class HistoryViewModel @Inject constructor(
             val uris = videos.map { it.uriString.toUri() }.let { playlist ->
                 if (playlist.contains(currentUri)) playlist else listOf(currentUri) + playlist
             }
-            eventsInternal.send(HistoryEvent.PlayVideos(uris))
+            eventsInternal.send(
+                HistoryEvent.PlayVideos(
+                    uris = uris,
+                    startUri = currentUri,
+                    positionMs = video.playbackPosition,
+                ),
+            )
         }
     }
 
@@ -82,5 +88,9 @@ data class HistoryUiState(
 )
 
 sealed interface HistoryEvent {
-    data class PlayVideos(val uris: List<Uri>) : HistoryEvent
+    data class PlayVideos(
+        val uris: List<Uri>,
+        val startUri: Uri,
+        val positionMs: Long?,
+    ) : HistoryEvent
 }
