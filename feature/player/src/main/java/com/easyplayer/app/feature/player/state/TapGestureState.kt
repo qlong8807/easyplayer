@@ -31,7 +31,18 @@ fun rememberTapGestureState(
     longPressSpeed: Float,
 ): TapGestureState {
     val coroutineScope = rememberCoroutineScope()
-    val tapGestureState = remember {
+    // Preferences (useLongPressGesture / longPressSpeed / doubleTapGesture) are loaded
+    // asynchronously from DataStore. Without keys, remember would keep the state created
+    // with the initial default values (e.g. useLongPressGesture=false), so long-press
+    // speed control silently stops working. Key on every input so it rebuilds when prefs load.
+    val tapGestureState = remember(
+        player,
+        doubleTapGesture,
+        seekIncrementMillis,
+        useLongPressGesture,
+        longPressSpeed,
+        coroutineScope,
+    ) {
         TapGestureState(
             player = player,
             doubleTapGesture = doubleTapGesture,
