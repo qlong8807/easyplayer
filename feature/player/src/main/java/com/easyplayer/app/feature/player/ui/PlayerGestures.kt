@@ -31,7 +31,13 @@ fun PlayerGestures(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .pointerInput(pictureInPictureState.isInPictureInPictureMode) {
+                // tapGestureState MUST be a key here: the gesture coroutine captures it
+                // when it starts, and reading it without a key leaves the coroutine
+                // holding a stale instance (preferences not loaded yet, switch = false).
+                .pointerInput(
+                    tapGestureState,
+                    pictureInPictureState.isInPictureInPictureMode,
+                ) {
                     if (pictureInPictureState.isInPictureInPictureMode) return@pointerInput
 
                     detectTapGestures(
@@ -82,6 +88,8 @@ fun PlayerGestures(
                     )
                 }
                 .pointerInput(
+                    tapGestureState,
+                    videoZoomAndContentScaleState,
                     controlsVisibilityState.controlsLocked,
                     pictureInPictureState.isInPictureInPictureMode,
                 ) {

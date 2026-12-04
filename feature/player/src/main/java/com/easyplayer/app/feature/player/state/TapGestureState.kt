@@ -3,8 +3,10 @@ package com.easyplayer.app.feature.player.state
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,18 +33,20 @@ fun rememberTapGestureState(
     longPressSpeed: Float,
 ): TapGestureState {
     val coroutineScope = rememberCoroutineScope()
-    // Preferences (useLongPressGesture / longPressSpeed / doubleTapGesture) are loaded
-    // asynchronously from DataStore. Without keys, remember would keep the state created
-    // with the initial default values (e.g. useLongPressGesture=false), so long-press
-    // speed control silently stops working. Key on every input so it rebuilds when prefs load.
-    val tapGestureState = remember(
-        player,
-        doubleTapGesture,
-        seekIncrementMillis,
-        useLongPressGesture,
-        longPressSpeed,
-        coroutineScope,
-    ) {
+
+    // Keep ONE stable instance for the whole composition.
+    //
+    // The pointerInput gesture detectors in PlayerGestures capture this object when
+    // their long-running coroutines are launched. Recreating the state whenever
+    // preferences finish loading asynchronously (or when a new MediaController is
+    // bound in ON_START) leaves those coroutines pointing at the very first instance,
+    // which was built with the default preferences (useLongPressControls = false) and
+    // an outdated player. The long-press speed gesture is then silently disabled, and
+    // the on-screen speed indicator never appears because the UI reads the new instance.
+    //
+    // Create the state once and refresh its inputs on every composition instead, so
+    // both the UI and the gesture coroutines always observe the current values.
+    val state = remember {
         TapGestureState(
             player = player,
             doubleTapGesture = doubleTapGesture,
@@ -52,24 +56,55 @@ fun rememberTapGestureState(
             coroutineScope = coroutineScope,
         )
     }
-    return tapGestureState
+
+    SideEffect {
+        state.update(
+            player = player,
+            doubleTapGesture = doubleTapGesture,
+            seekIncrementMillis = seekIncrementMillis,
+            useLongPressGesture = useLongPressGesture,
+            longPressSpeed = longPressSpeed,
+        )
+    }
+
+    return state
 }
 
 @Stable
 class TapGestureState(
-    private val player: Player,
-    private val seekIncrementMillis: Long,
-    private val useLongPressGesture: Boolean = true,
+    private var player: Player,
+    private var seekIncrementMillis: Long,
+    private var useLongPressGesture: Boolean,
+    longPressSpeed: Float,
+    doubleTapGesture: DoubleTapGesture,
     private val coroutineScope: CoroutineScope,
-    val longPressSpeed: Float = 2.0f,
-    val doubleTapGesture: DoubleTapGesture,
     val interactionSource: MutableInteractionSource = MutableInteractionSource(),
 ) {
+    var longPressSpeed by mutableFloatStateOf(longPressSpeed)
+        private set
+
+    var doubleTapGesture by mutableStateOf(doubleTapGesture)
+        private set
+
     var seekMillis by mutableLongStateOf(0L)
     var isLongPressGestureInAction by mutableStateOf(false)
 
     private var resetJob: Job? = null
     private var currentSpeed: Float = player.playbackParameters.speed
+
+    fun update(
+        player: Player,
+        doubleTapGesture: DoubleTapGesture,
+        seekIncrementMillis: Long,
+        useLongPressGesture: Boolean,
+        longPressSpeed: Float,
+    ) {
+        this.player = player
+        this.doubleTapGesture = doubleTapGesture
+        this.seekIncrementMillis = seekIncrementMillis
+        this.useLongPressGesture = useLongPressGesture
+        this.longPressSpeed = longPressSpeed
+    }
 
     fun handleDoubleTap(offset: Offset, size: IntSize) {
         if (!player.isCurrentMediaItemSeekable) return
@@ -128,10 +163,16 @@ class TapGestureState(
 
     fun handleLongPress(offset: Offset) {
         if (!useLongPressGesture) return
-        if (!player.isPlaying) return
+        // Guard against a repeated onLongPress callback for the same press.
+        if (isLongPressGestureInAction) return
+        // Do not require isPlaying: it is false while buffering, but the speed change
+        // should still be applied and takes effect once playback resumes.
+        val playbackState = player.playbackState
+        if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) return
+        if (player.currentMediaItem == null) return
 
-        isLongPressGestureInAction = true
         currentSpeed = player.playbackParameters.speed
+        isLongPressGestureInAction = true
         player.setPlaybackSpeed(longPressSpeed)
     }
 
